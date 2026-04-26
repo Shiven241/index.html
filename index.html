@@ -145,6 +145,84 @@
   .compare-table td {
     background: rgba(255,255,255,0.03);
   }
+  .score-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: 10px 0;
+  }
+  .score-card {
+    background: rgba(108,71,255,0.12);
+    border: 1px solid rgba(167,139,250,0.2);
+    border-radius: 12px;
+    padding: 9px;
+  }
+  .score-card span {
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+    margin-bottom: 2px;
+  }
+  .score-card strong {
+    color: var(--text);
+    font-size: 16px;
+  }
+  .mini-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: 9px;
+  }
+  .mini-actions button {
+    background: rgba(52,211,153,0.1);
+    border: 1px solid rgba(52,211,153,0.25);
+    color: #8ff0c7;
+    border-radius: 999px;
+    padding: 5px 9px;
+    font: inherit;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .advisor-form {
+    display: grid;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .advisor-form input {
+    width: 100%;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(167,139,250,0.22);
+    border-radius: 10px;
+    color: var(--text);
+    padding: 9px;
+    font: inherit;
+    font-size: 12px;
+    outline: none;
+  }
+  .advisor-form button {
+    background: var(--accent);
+    border: 0;
+    color: #fff;
+    border-radius: 10px;
+    padding: 9px;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .dash-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: 8px 0;
+  }
+  .dash-card {
+    border: 1px solid rgba(255,255,255,0.08);
+    background: rgba(255,255,255,0.04);
+    border-radius: 12px;
+    padding: 10px;
+  }
+  .dash-card span { color: var(--muted); font-size: 11px; display: block; }
+  .dash-card strong { color: var(--text); font-size: 18px; display: block; margin-top: 2px; }
   .typing-wrap { display: flex; gap: 8px; }
   .typing {
     display: flex; gap: 5px;
@@ -271,6 +349,17 @@
     <button class="qbtn" onclick="ask('Which localities have Prime Level 10?')">⭐ Prime Level 10</button>
     <button class="qbtn" onclick="ask('Show all 113 localities')">📋 All localities</button>
     <button class="qbtn" onclick="ask('State wise summary')">🧭 State summary</button>
+    <button class="qbtn" onclick="ask('Top localities in Bihar for house')">📍 Bihar</button>
+    <button class="qbtn" onclick="ask('Top localities in Delhi for premium')">📍 Delhi</button>
+    <button class="qbtn" onclick="ask('Top localities in Uttar Pradesh for investment')">📍 UP</button>
+    <button class="qbtn" onclick="ask('Top localities in Madhya Pradesh for budget')">📍 MP</button>
+    <button class="qbtn" onclick="ask('Top localities in Rajasthan for investment')">📍 Rajasthan</button>
+    <button class="qbtn" onclick="ask('show my shortlist')">🔖 Shortlist</button>
+    <button class="qbtn" onclick="ask('start onboarding')">🧩 Quiz</button>
+    <button class="qbtn" onclick="ask('dashboard')">📊 Dashboard</button>
+    <button class="qbtn" onclick="ask('switch to hinglish')">🗣️ Hinglish</button>
+    <button class="qbtn" onclick="ask('lead callback')">☎️ Callback</button>
+    <button class="qbtn" onclick="ask('admin help')">⚙️ Admin</button>
   </div>
 </div>
 
@@ -296,6 +385,9 @@ let busy = false;
 let lastLocality = null;
 let lastTopic = "";
 let userProfile = { state: "", intent: "", budget: 0 };
+let replyTone = localStorage.getItem("propscanTone") || "professional";
+const LEAD_ENDPOINT = ""; // Add your Formspree/Google Apps Script/SheetDB endpoint here to receive leads.
+loadAdminRows();
 const states = {
   "bihar": "Bihar", "delhi": "Delhi", "up": "Uttar Pradesh", "uttar pradesh": "Uttar Pradesh",
   "west bengal": "West Bengal", "bengal": "West Bengal", "mp": "Madhya Pradesh",
@@ -317,7 +409,7 @@ async function ask(q) {
   setBusy(true);
   await new Promise(resolve => setTimeout(resolve, 350));
   const reply = answer(q);
-  addAiMsg(reply);
+  addAiMsg(applyTone(reply));
   setBusy(false);
 }
 
@@ -332,11 +424,45 @@ function answer(q) {
   let rows = state ? DATA.filter(r => r.State === state) : DATA.slice();
 
   const asksForAll = /\b(113|all|full list|complete list|every locality|entire data|show data|list localities|all localities)\b/.test(query);
+  if (/\b(start onboarding|onboarding|quiz|property quiz|match quiz)\b/.test(query)) return onboardingFlow();
+  if (/\b(dashboard|state dashboard|market dashboard|analytics)\b/.test(query)) return dashboardView();
+  if (/\b(hinglish|hindi|professional|pro mode|casual mode)\b/.test(query)) return setTone(query);
+  if (/\b(lead|leads|lead callback|dealer callback|callback|contact me|call me)\b/.test(query) && !/\b(admin leads|owner leads|show leads|saved leads)\b/.test(query)) return leadCaptureForm();
+  if (/\b(admin help|admin mode|data editor|edit data)\b/.test(query)) return adminHelp();
+  if (/^add locality\b|^update locality\b/i.test(q.trim())) return adminAddOrUpdate(q);
+  if (/\b(admin leads|owner leads|show leads|saved leads)\b/.test(query)) {
+    lastTopic = query;
+    return showLeads();
+  }
+  if (/\b(compare my shortlist|compare shortlist)\b/.test(query)) {
+    const rows = shortlistRows();
+    return rows.length >= 2 ? compareLocalities(rows.slice(0, 4), query) : "Save at least two localities first, like: save Bailey Road and save Kankarbagh.";
+  }
+  if (/\b(report|summary report|generate report|share report)\b/.test(query)) return generateReport(localityMatches);
+  if (/\b(show my shortlist|my shortlist|shortlist)\b/.test(query) && !/\b(save|add|remove)\b/.test(query)) return showShortlist();
+  if (/\b(save|add)\b.*\b(shortlist|list|favorite|favourite)\b/.test(query) || /\b(save|add)\b/.test(query) && localityMatches.length >= 1) {
+    const target = localityMatches[0] || lastLocality;
+    return target ? saveShortlist(target) : "Tell me which locality to save, like: save Bailey Road.";
+  }
+  if (/\b(remove|delete)\b.*\b(shortlist|list|favorite|favourite)\b/.test(query)) {
+    const target = localityMatches[0] || lastLocality;
+    return target ? removeShortlist(target) : "Tell me which locality to remove, like: remove Bailey Road from shortlist.";
+  }
+  if (/\b(emi|loan|mortgage)\b/.test(query)) return emiAdvisor(query);
+  if (/\b(negotiate|bargain|counter offer|counteroffer)\b/.test(query)) {
+    const target = localityMatches[0] || lastLocality;
+    return target ? negotiationScript(target, query) : "Tell me the locality first, like: help me negotiate Bailey Road.";
+  }
+  if (/\b(checklist|documents|before buying|verify|due diligence|registry|title)\b/.test(query)) {
+    const target = localityMatches[0] || lastLocality;
+    return buyingChecklist(target);
+  }
   if (isDealQuestion(query) && localityMatches.length >= 1) {
     lastLocality = localityMatches[0];
     lastTopic = query;
     return dealAnalyzer(localityMatches[0], query);
   }
+  if (!localityMatches.length && likelyCommandTypo(query)) return fallbackSuggestions(query);
   updateProfile(state, intent, budget);
   if (/\b(my profile|remember|what did i ask|my requirement|my needs)\b/.test(query)) return memorySummary();
   if (budget && /\b(my budget|budget|afford|can i buy|within|lakh|lac|crore|cr)\b/.test(query) && !/per sqft|\/sqft|sqft rate|rate/i.test(query) && !localityMatches.length) {
@@ -389,7 +515,7 @@ function answer(q) {
     lastTopic = query;
     return followUpAdvice(lastLocality, query);
   }
-  return "I could not confidently match that locality name.\nTry the full name like Bailey Road, Kankarbagh, Greater Kailash, Gomti Nagar, New Town, Nipania, or C Scheme.\nI have all 113 localities from Bihar, Delhi, Uttar Pradesh, West Bengal, Madhya Pradesh, and Rajasthan.";
+  return fallbackSuggestions(query);
 }
 
 function findLocalities(query) {
@@ -497,8 +623,25 @@ function localityAdvice(row, query) {
   const altLine = alternatives.length
     ? `Also compare: ${alternatives.map(r => `${r.Locality} (${money(intent === "commercial" ? r.Commercial || r.Residential : r.Residential)}, Prime ${r.Prime_level}/10)`).join(", ")}.`
     : "";
+  const scores = scoreCards(row);
+  const tools = `<div class="mini-actions">
+    <button onclick="ask('save ${esc(row.Locality)}')">Save</button>
+    <button onclick="ask('compare ${esc(row.Locality)} vs ${esc(alternatives[0]?.Locality || "Bailey Road")}')">Compare</button>
+    <button onclick="ask('help me negotiate ${esc(row.Locality)}')">Negotiate</button>
+    <button onclick="ask('checklist for ${esc(row.Locality)}')">Checklist</button>
+    <button onclick="ask('generate report for ${esc(row.Locality)}')">Report</button>
+  </div>`;
 
-  return `${priceLine}\n\n${verdict}\n${primeLine}\n${comparison}\n${altLine}\n\n${close}\nAdvisor Confidence: ${confidenceFor(row, intent)}/10`;
+  return `${priceLine}
+${scores}
+${verdict}
+${primeLine}
+${comparison}
+${altLine}
+
+${close}
+Advisor Confidence: ${confidenceFor(row, intent)}/10
+${tools}`;
 }
 
 function isFollowUp(query) {
@@ -648,6 +791,281 @@ function confidenceFor(row, intent) {
   if (intent === "investment" && row.Commercial > 0 && row.Residential > 0) score += 0.6;
   if (row.Prime_level <= 6) score -= 0.8;
   return Math.max(5.5, Math.min(9.7, score)).toFixed(1);
+}
+
+function scoreCards(row) {
+  const living = Math.min(9.8, 4.8 + row.Prime_level * 0.42 - row.Residential / 90000);
+  const investment = Math.min(9.8, 5 + row.Prime_level * 0.38 + (row.Commercial ? 0.35 : 0) - row.Residential / 120000);
+  const commercial = row.Commercial ? Math.min(9.8, 4.8 + row.Prime_level * 0.35 + row.Commercial / 180000) : 5.8;
+  const risk = row.Prime_level >= 9 && row.Residential < 25000 ? "Low-Med" : row.Residential > 30000 ? "High Entry" : row.Prime_level <= 6 ? "Medium" : "Medium-Low";
+  return `<div class="score-grid">
+    <div class="score-card"><span>Living Score</span><strong>${living.toFixed(1)}/10</strong></div>
+    <div class="score-card"><span>Investment Score</span><strong>${investment.toFixed(1)}/10</strong></div>
+    <div class="score-card"><span>Commercial Score</span><strong>${commercial.toFixed(1)}/10</strong></div>
+    <div class="score-card"><span>Risk</span><strong>${risk}</strong></div>
+  </div>`;
+}
+
+function shortlistRows() {
+  try {
+    const names = JSON.parse(localStorage.getItem("propscanShortlist") || "[]");
+    return names.map(name => DATA.find(r => r.Locality === name)).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+function saveShortlist(row) {
+  const rows = shortlistRows();
+  if (!rows.some(r => r.Locality === row.Locality)) rows.push(row);
+  localStorage.setItem("propscanShortlist", JSON.stringify(rows.map(r => r.Locality)));
+  return `${row.Locality} saved to your shortlist.\n\n${showShortlist()}`;
+}
+
+function removeShortlist(row) {
+  const rows = shortlistRows().filter(r => r.Locality !== row.Locality);
+  localStorage.setItem("propscanShortlist", JSON.stringify(rows.map(r => r.Locality)));
+  return `${row.Locality} removed from shortlist.\n\n${showShortlist()}`;
+}
+
+function showShortlist() {
+  const rows = shortlistRows();
+  if (!rows.length) return "Your shortlist is empty.\nOpen any locality and tap Save, or type: save Bailey Road.";
+  return listRows(rows, "Your saved shortlist:") + "\n\nYou can ask: compare my shortlist, generate report, or remove Bailey Road from shortlist.";
+}
+
+function emiAdvisor(query) {
+  const amount = extractBudget(query);
+  const rateMatch = query.match(/(\d+(?:\.\d+)?)\s*(%|percent|pa|p\.a\.)/i);
+  const yearMatch = query.match(/(\d+(?:\.\d+)?)\s*(year|years|yr|yrs)/i);
+  if (!amount || !rateMatch || !yearMatch) {
+    return "Send loan like this:\nloan 40 lakh 9 percent 20 years\n\nI will calculate rough EMI and affordability.";
+  }
+  const annual = Number(rateMatch[1]);
+  const years = Number(yearMatch[1]);
+  const monthly = annual / 12 / 100;
+  const months = years * 12;
+  const emi = amount * monthly * Math.pow(1 + monthly, months) / (Math.pow(1 + monthly, months) - 1);
+  const income = emi / 0.4;
+  return `EMI estimate:\nLoan: ${money(amount)} | Rate: ${annual}% | Tenure: ${years} years\nApprox EMI: ${money(Math.round(emi))}/month\nSuggested household income: around ${money(Math.round(income))}/month if EMI is 40% of income.\n\nUse this as a rough planning number; bank charges, insurance, and eligibility can change the final EMI.`;
+}
+
+function negotiationScript(row, query) {
+  const intent = getIntent(query);
+  const market = intent === "commercial" ? row.Commercial : row.Residential;
+  return `Negotiation script for ${row.Locality}:\n\nSir, I like the location, but I am comparing it with current market data. Around ${row.Locality}, my benchmark is ${market ? money(market) + "/sqft" : "not fully available for this category"} and the locality is Prime ${row.Prime_level}/10.\n\nIf the title is clean, road access is good, and there are no registry/mutation issues, I am ready to move seriously. But the final price has to be practical. Please give your best closing rate, not just the asking rate.\n\nMy move: start 8-12% below the quoted price if it is above market, and keep room to close only after document verification.`;
+}
+
+function buyingChecklist(row) {
+  const place = row ? ` for ${row.Locality}` : "";
+  return `Buyer checklist${place}:\n1. Verify title chain and owner identity\n2. Check registry, mutation, and tax receipts\n3. Confirm road width, drainage, parking, and approach road\n4. Compare final rate with market benchmark${row ? ": residential " + money(row.Residential) + ", commercial " + (row.Commercial ? money(row.Commercial) : "data not available") : ""}\n5. Check circle rate and nearby recent transactions\n6. Visit morning and evening to judge traffic/footfall\n7. Ask about legal disputes, loan eligibility, and land-use category\n8. Pay token only after written terms and document check\n\nRed flag: if seller rushes you, avoids papers, or refuses exact plot details, slow down.`;
+}
+
+function generateReport(matches) {
+  const rows = matches.length ? matches.slice(0, 4) : shortlistRows().length ? shortlistRows().slice(0, 4) : lastLocality ? [lastLocality] : [];
+  if (!rows.length) return "Tell me what to report on, like: generate report for Bailey Road, or save a few localities first.";
+  const lines = rows.map(r => `${r.Locality}, ${r.State}\nCommercial: ${r.Commercial ? money(r.Commercial) : "Data not available"} | Residential: ${money(r.Residential)} | Prime: ${r.Prime_level}/10\nLiving: ${confidenceFor(r, "house")}/10 | Investment: ${confidenceFor(r, "investment")}/10 | Commercial: ${confidenceFor(r, "commercial")}/10\nPros: ${proFor(r, "investment")}\nRisk: ${conFor(r, "investment")}`).join("\n\n");
+  const best = bestLocality(rows, "investment");
+  const report = `PropScan AI Report\n\n${lines}\n\nFinal Recommendation: ${best.Locality} is the strongest overall option in this report because ${whyBest(best, "investment")}.\n\nBefore final decision: verify documents, road access, exact plot position, and recent nearby transaction rates.`;
+  const safe = esc(report).replace(/`/g, "\\`");
+  return `${report}
+<div class="mini-actions"><button onclick="downloadReport(\`${safe}\`)">Download Report</button></div>`;
+}
+
+function onboardingFlow() {
+  return `Let's match you properly.
+<div class="mini-actions">
+  <button onclick="ask('I want a house')">House</button>
+  <button onclick="ask('I want investment')">Investment</button>
+  <button onclick="ask('I want commercial')">Commercial</button>
+  <button onclick="ask('I want rental income')">Rental</button>
+  <button onclick="ask('I want premium property')">Premium</button>
+  <button onclick="ask('I want budget property')">Budget</button>
+</div>
+Next send state + budget + size, like:
+Bihar, 50 lakh, 1000 sqft`;
+}
+
+function dashboardView() {
+  const rows = DATA;
+  const topCommercial = rows.filter(r => r.Commercial > 0).sort((a,b) => b.Commercial - a.Commercial)[0];
+  const bestBudget = rows.filter(r => r.Residential > 0).sort((a,b) => compareScore(b, "budget") - compareScore(a, "budget"))[0];
+  const bestInvest = rows.filter(r => r.Commercial > 0).sort((a,b) => investmentScore(b) - investmentScore(a))[0];
+  const prime10 = rows.filter(r => r.Prime_level === 10).length;
+  return `Market Dashboard
+<div class="dash-grid">
+  <div class="dash-card"><span>Total Localities</span><strong>${rows.length}</strong></div>
+  <div class="dash-card"><span>Prime 10 Areas</span><strong>${prime10}</strong></div>
+  <div class="dash-card"><span>Top Premium</span><strong>${topCommercial.Locality}</strong></div>
+  <div class="dash-card"><span>Best Value</span><strong>${bestBudget.Locality}</strong></div>
+</div>
+Best investment signal: ${bestInvest.Locality}, ${bestInvest.State} — Commercial ${money(bestInvest.Commercial)} | Residential ${money(bestInvest.Residential)} | Prime ${bestInvest.Prime_level}/10.
+<div class="mini-actions"><button onclick="ask('State wise summary')">State Summary</button><button onclick="ask('Best investment picks')">Investment Picks</button></div>`;
+}
+
+function setTone(query) {
+  if (/hinglish|hindi|casual/.test(query)) replyTone = "hinglish";
+  else replyTone = "professional";
+  localStorage.setItem("propscanTone", replyTone);
+  return replyTone === "hinglish"
+    ? "Hinglish mode on. Ab answers thode natural Indian advisor style mein aayenge."
+    : "Professional mode on. Answers will stay clean, formal, and consultant-style.";
+}
+
+function applyTone(text) {
+  if (replyTone !== "hinglish" || String(text).includes("<table") || String(text).includes("<div")) return text;
+  if (/^(I could not|Tell me|Send|Your shortlist|Here is what)/.test(String(text))) return text;
+  return "Honestly bolun, " + text;
+}
+
+function leadCaptureForm() {
+  return `Want a dealer callback? Fill this:
+<div class="advisor-form">
+  <input id="leadName" placeholder="Your name">
+  <input id="leadPhone" placeholder="Phone number">
+  <input id="leadNeed" placeholder="Need, e.g. Bailey Road house under 50 lakh">
+  <button onclick="saveLead()">Save Callback Request</button>
+</div>
+Your request will be shared with the PropScan team for follow-up.`;
+}
+
+async function saveLead() {
+  const lead = {
+    name: document.getElementById("leadName")?.value.trim() || "",
+    phone: document.getElementById("leadPhone")?.value.trim() || "",
+    need: document.getElementById("leadNeed")?.value.trim() || "",
+    time: new Date().toLocaleString()
+  };
+  if (!lead.name || !lead.phone || !lead.need) {
+    addAiMsg("Please fill name, phone number, and requirement before sending.");
+    return;
+  }
+  const leads = JSON.parse(localStorage.getItem("propscanLeads") || "[]");
+  leads.push(lead);
+  localStorage.setItem("propscanLeads", JSON.stringify(leads));
+
+  if (LEAD_ENDPOINT) {
+    try {
+      await fetch(LEAD_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(lead)
+      });
+      addAiMsg(`Callback request sent to PropScan team.\nName: ${lead.name}\nNeed: ${lead.need}\n\nYou will receive a follow-up soon.`);
+    } catch {
+      addAiMsg(`Callback saved, but online sending failed.\nPlease try again or contact PropScan directly.`);
+    }
+  } else {
+    addAiMsg(`Callback request saved on this device.\nOwner setup pending: add your lead endpoint in LEAD_ENDPOINT so requests come to you automatically.`);
+  }
+}
+
+function showLeads() {
+  if (!/owner|admin/i.test(lastTopic)) return "Lead viewing is owner-only. For the owner: type admin leads after setting up your private workflow.";
+  const leads = JSON.parse(localStorage.getItem("propscanLeads") || "[]");
+  if (!leads.length) return "No saved callback leads yet.";
+  return "Saved callback leads:\n" + leads.map((l,i) => `${i + 1}. ${l.name || "No name"} | ${l.phone || "No phone"} | ${l.need || "No need"} | ${l.time}`).join("\n");
+}
+
+function adminHelp() {
+  return `Admin data editor:
+To add or update a locality, type exactly:
+add locality State | Locality | Commercial | Residential | Prime
+
+Example:
+add locality Bihar | Test Area | 25000 | 9000 | 8
+
+This saves in this browser using localStorage and becomes part of the chatbot data on this device.`;
+}
+
+function adminAddOrUpdate(raw) {
+  const parts = raw.replace(/^add locality\s*/i, "").replace(/^update locality\s*/i, "").split("|").map(p => p.trim());
+  if (parts.length !== 5) return adminHelp();
+  const [State, Locality, c, r, p] = parts;
+  const row = { State, Locality, Commercial: Number(c.replace(/,/g, "")), Residential: Number(r.replace(/,/g, "")), Prime_level: Number(p) };
+  if (!State || !Locality || !row.Residential || !row.Prime_level) return "I could not add it. Check format and numbers.";
+  const existing = DATA.find(x => cleanText(x.State) === cleanText(State) && cleanText(x.Locality) === cleanText(Locality));
+  if (existing) Object.assign(existing, row);
+  else DATA.push(row);
+  const adminRows = JSON.parse(localStorage.getItem("propscanAdminRows") || "[]").filter(x => !(cleanText(x.State) === cleanText(State) && cleanText(x.Locality) === cleanText(Locality)));
+  adminRows.push(row);
+  localStorage.setItem("propscanAdminRows", JSON.stringify(adminRows));
+  return `${Locality}, ${State} saved.\nCommercial: ${money(row.Commercial)} | Residential: ${money(row.Residential)} | Prime: ${row.Prime_level}/10`;
+}
+
+function loadAdminRows() {
+  try {
+    const rows = JSON.parse(localStorage.getItem("propscanAdminRows") || "[]");
+    rows.forEach(row => {
+      const existing = DATA.find(x => cleanText(x.State) === cleanText(row.State) && cleanText(x.Locality) === cleanText(row.Locality));
+      if (existing) Object.assign(existing, row);
+      else DATA.push(row);
+    });
+  } catch {}
+}
+
+function downloadReport(text) {
+  const blob = new Blob([text.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")], { type: "text/plain" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "propscan-report.txt";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function fallbackSuggestions(query) {
+  const suggestions = commandSuggestions(query);
+  const localityOptions = closestLocalityOptions(query).slice(0, 5);
+  const commandButtons = suggestions.map(s => `<button onclick="ask('${esc(s.ask)}')">${esc(s.label)}</button>`).join("");
+  const localityButtons = localityOptions.map(r => `<button onclick="ask('tell me about ${esc(r.Locality)}')">${esc(r.Locality)}</button>`).join("");
+  return `I did not catch that clearly. Did you mean one of these?
+<div class="mini-actions">
+  ${commandButtons}
+  ${localityButtons}
+</div>
+You can also type things like:
+compare Bailey Road vs Kankarbagh
+lead callback
+dashboard
+loan 40 lakh 9 percent 20 years`;
+}
+
+function commandSuggestions(query) {
+  const commands = [
+    { label: "Lead callback", ask: "lead callback", keys: ["lead","leads","call","callback","contact"] },
+    { label: "Dashboard", ask: "dashboard", keys: ["dash","dashboard","analytics","market"] },
+    { label: "Shortlist", ask: "show my shortlist", keys: ["short","shortlist","save","saved","favorite"] },
+    { label: "Compare", ask: "compare Bailey Road vs Kankarbagh", keys: ["compare","vs","better","between"] },
+    { label: "EMI calculator", ask: "loan 40 lakh 9 percent 20 years", keys: ["emi","loan","mortgage"] },
+    { label: "Negotiation", ask: "help me negotiate Bailey Road", keys: ["negotiate","bargain","counter"] },
+    { label: "Checklist", ask: "checklist for Bailey Road", keys: ["check","checklist","document","verify"] },
+    { label: "Admin help", ask: "admin help", keys: ["admin","edit","update","data"] }
+  ];
+  const words = cleanText(query).split(" ").filter(Boolean);
+  const scored = commands.map(c => ({
+    ...c,
+    score: c.keys.reduce((sum,k) => sum + words.some(w => k.includes(w) || w.includes(k) || editDistance(k, w) <= 2), 0)
+  })).sort((a,b) => b.score - a.score);
+  const hits = scored.filter(c => c.score > 0).slice(0, 4);
+  return hits.length ? hits : commands.slice(0, 4);
+}
+
+function likelyCommandTypo(query) {
+  const words = cleanText(query).split(" ").filter(Boolean);
+  if (!words.length || words.length > 3) return false;
+  const commandKeys = ["lead","leads","callback","dashboard","dash","shortlist","compare","emi","loan","negotiate","checklist","admin","report"];
+  return words.some(w => commandKeys.some(k => editDistance(k, w) <= 3));
+}
+
+function closestLocalityOptions(query) {
+  const words = meaningfulWords(cleanText(query));
+  if (!words.length) return [];
+  return DATA.map(r => {
+    const locWords = cleanText(r.Locality).split(" ").filter(Boolean);
+    const score = locWords.reduce((sum,lw) => sum + words.some(w => wordMatches(lw, w)), 0);
+    return { ...r, matchScore: score };
+  }).filter(r => r.matchScore > 0).sort((a,b) => b.matchScore - a.matchScore || b.Prime_level - a.Prime_level);
 }
 
 function rankInState(row, key) {
@@ -853,12 +1271,14 @@ function addAiMsg(text) {
 }
 
 function fmt(t) {
-  if (String(t).includes('<table class="compare-table">')) {
+  if (String(t).includes('<table class="compare-table">') || String(t).includes('<div class="score-grid">') || String(t).includes('<div class="mini-actions">') || String(t).includes('<div class="advisor-form">') || String(t).includes('<div class="dash-grid">')) {
     return String(t)
       .replace(/₹([\d,]+)/g, '<span class="amt">₹$1</span>')
       .replace(/\n/g, '<br>')
       .replace(/<br><table/g, '<table')
-      .replace(/<\/table><br>/g, '</table>');
+      .replace(/<\/table><br>/g, '</table>')
+      .replace(/<br><div/g, '<div')
+      .replace(/<\/div><br>/g, '</div>');
   }
   return esc(t)
     .replace(/₹([\d,]+)/g, '<span class="amt">₹$1</span>')
