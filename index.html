@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>PropScan AI</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700&family=DM+Sans:wght@300;400;500&display=swap');
+  :root {
+    --bg: #0d0d1a;
+    --surface: #13122a;
+    --surface2: #1c1a35;
+    --border: rgba(255,255,255,0.07);
+    --accent: #6c47ff;
+    --accent2: #a78bfa;
+    --text: #f0eeff;
+    --muted: #928ab4;
+    --success: #34d399;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 22px;
+  }
+  .app-shell {
+    width: min(100%, 430px);
+    height: min(100dvh - 44px, 920px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--bg);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 34px;
+    box-shadow: 0 22px 80px rgba(0,0,0,0.42);
+    position: relative;
+  }
+  .app-shell::before {
+    content: "";
+    width: 74px;
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.18);
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 4;
+  }
+  .header {
+    padding: 28px 18px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+  }
+  .header-icon {
+    width: 38px; height: 38px;
+    background: linear-gradient(135deg, #6c47ff, #c084fc);
+    border-radius: 11px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px; flex-shrink: 0;
+  }
+  .header-text h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: 15px; font-weight: 700;
+  }
+  .header-text p { font-size: 11px; color: var(--muted); margin-top: 1px; }
+  .online {
+    width: 7px; height: 7px;
+    background: var(--success);
+    border-radius: 50%;
+    margin-left: auto; flex-shrink: 0;
+    animation: blink 2s infinite;
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  .chat-area {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .chat-area::-webkit-scrollbar { width: 3px; }
+  .chat-area::-webkit-scrollbar-thumb { background: rgba(108,71,255,0.3); border-radius: 3px; }
+  .msg { display: flex; gap: 8px; animation: up 0.2s ease-out; }
+  .msg.user { flex-direction: row-reverse; }
+  @keyframes up { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+  .av {
+    width: 28px; height: 28px;
+    border-radius: 9px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; flex-shrink: 0; margin-top: 2px;
+  }
+  .av.ai { background: linear-gradient(135deg, #6c47ff, #c084fc); }
+  .av.user { background: #1f1c40; font-size: 10px; color: var(--accent2); font-weight: 600; }
+  .bubble {
+    max-width: calc(100% - 52px);
+    padding: 10px 13px;
+    border-radius: 14px;
+    font-size: 14px;
+    line-height: 1.65;
+  }
+  .msg.ai .bubble {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-top-left-radius: 4px;
+  }
+  .msg.user .bubble {
+    background: #3b2aa0;
+    border-top-right-radius: 4px;
+  }
+  .bubble b { color: var(--accent2); font-weight: 600; }
+  .amt { color: #6ee7b7; font-weight: 600; }
+  .compare-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 8px 0 10px;
+    font-size: 12px;
+    line-height: 1.45;
+    overflow: hidden;
+    border-radius: 10px;
+  }
+  .compare-table th,
+  .compare-table td {
+    border: 1px solid rgba(255,255,255,0.09);
+    padding: 8px;
+    text-align: left;
+    vertical-align: top;
+  }
+  .compare-table th {
+    background: rgba(108,71,255,0.22);
+    color: var(--accent2);
+    font-weight: 700;
+  }
+  .compare-table td {
+    background: rgba(255,255,255,0.03);
+  }
+  .typing-wrap { display: flex; gap: 8px; }
+  .typing {
+    display: flex; gap: 5px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 14px; border-top-left-radius: 4px;
+    padding: 11px 14px;
+  }
+  .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--muted);
+    animation: bounce 1.2s infinite;
+  }
+  .dot:nth-child(2){animation-delay:.2s}
+  .dot:nth-child(3){animation-delay:.4s}
+  @keyframes bounce { 0%,80%,100%{transform:translateY(0);opacity:.4} 40%{transform:translateY(-5px);opacity:1} }
+  .quick-wrap {
+    display: flex; gap: 8px;
+    flex-wrap: wrap; padding: 2px 2px 4px;
+  }
+  .qbtn {
+    background: rgba(108,71,255,0.1);
+    border: 1px solid rgba(108,71,255,0.22);
+    border-radius: 20px;
+    padding: 6px 12px;
+    font-size: 12px; color: var(--accent2);
+    cursor: pointer; font-family: 'DM Sans', sans-serif;
+    transition: background 0.15s;
+    white-space: nowrap;
+  }
+  .qbtn:active { background: rgba(108,71,255,0.25); }
+  .welcome {
+    background: linear-gradient(135deg, rgba(108,71,255,0.14), rgba(192,132,252,0.06));
+    border: 1px solid rgba(108,71,255,0.18);
+    border-radius: 14px;
+    padding: 16px;
+    font-size: 13px; color: var(--muted);
+    line-height: 1.6;
+  }
+  .welcome strong { color: var(--text); font-size: 14px; display: block; margin-bottom: 4px; }
+  .input-bar {
+    padding: 10px 12px 16px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .input-row { display: flex; gap: 8px; align-items: flex-end; }
+  .input-row textarea {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid rgba(108,71,255,0.2);
+    border-radius: 24px;
+    padding: 10px 16px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    outline: none; resize: none;
+    min-height: 42px; max-height: 110px;
+    line-height: 1.5;
+  }
+  .input-row textarea:focus { border-color: rgba(108,71,255,0.5); }
+  .input-row textarea::placeholder { color: var(--muted); }
+  .send-btn {
+    width: 42px; height: 42px;
+    background: var(--accent);
+    border: none; border-radius: 50%;
+    color: #fff; font-size: 17px;
+    cursor: pointer; display: flex;
+    align-items: center; justify-content: center;
+    flex-shrink: 0; transition: transform 0.12s;
+  }
+  .send-btn:active { transform: scale(0.9); }
+  .send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  @media (max-width: 520px) {
+    body {
+      padding: 0;
+    }
+    .app-shell {
+      width: 100%;
+      height: 100dvh;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+    .app-shell::before {
+      display: none;
+    }
+    .header {
+      padding-top: 14px;
+    }
+  }
+</style>
+</head>
+<body>
+<main class="app-shell">
+<div class="header">
+  <div class="header-icon">🏘️</div>
+  <div class="header-text">
+    <h1>PropScan AI</h1>
+    <p>Real Estate Intelligence · 113 localities</p>
+  </div>
+  <div class="online"></div>
+</div>
+
+<div class="chat-area" id="chat">
+  <div class="welcome">
+    <strong>✦ Your AI Property Advisor</strong>
+    Powered by real data collected from property dealers across 113 localities in Bihar, Delhi, Uttar Pradesh, West Bengal, Madhya Pradesh &amp; Rajasthan.
+  </div>
+  <div class="msg ai">
+    <div class="av ai">🏘️</div>
+    <div class="bubble">
+      Namaste! 🙏 I'm PropScan AI — your personal real estate advisor.<br><br>
+      I have real market data from <b>Bihar, Delhi, UP, West Bengal, MP &amp; Rajasthan</b>.<br><br>
+      Tell me your <b>budget</b> and <b>preferred state</b>, and I'll find the best localities for you!
+    </div>
+  </div>
+  <div class="quick-wrap">
+    <button class="qbtn" onclick="ask('Best areas in Bihar under ₹30,000 commercial rate')">🏙️ Bihar budget picks</button>
+    <button class="qbtn" onclick="ask('Top 5 most expensive locations across all states')">💎 Most expensive</button>
+    <button class="qbtn" onclick="ask('Best investment in Rajasthan right now')">📈 Rajasthan invest</button>
+    <button class="qbtn" onclick="ask('Compare Delhi vs Uttar Pradesh property prices')">🔍 Delhi vs UP</button>
+    <button class="qbtn" onclick="ask('Affordable residential areas under ₹10,000 per sqft')">🏠 Affordable homes</button>
+    <button class="qbtn" onclick="ask('Which localities have Prime Level 10?')">⭐ Prime Level 10</button>
+    <button class="qbtn" onclick="ask('Show all 113 localities')">📋 All localities</button>
+    <button class="qbtn" onclick="ask('State wise summary')">🧭 State summary</button>
+  </div>
+</div>
+
+<div class="input-bar">
+  <div class="input-row">
+    <textarea id="inp" placeholder="Ask about properties, budget, localities..." onkeydown="onKey(event)" oninput="resize(this)" rows="1"></textarea>
+    <button class="send-btn" id="sendBtn" onclick="send()">➤</button>
+  </div>
+</div>
+</main>
+
+<script>
+const DATA = [
+  ["Bihar","Jagdeo Path",49577,12496,10],["Bihar","Bailey Road",29500,10970,9],["Bihar","Saguna More",36700,8450,10],["Bihar","Gola Road",25718,8632,8],["Bihar","Boring Road",47550,13400,10],["Bihar","Danapur",15000,6000,7],["Bihar","Khaugal Road",34900,7000,8],["Bihar","Rupaspur",9180,3800,6],["Bihar","Dakbungalow Road",51432,22042,10],["Bihar","Ashiana",24000,14700,9],["Bihar","Kankarbagh",62000,25000,10],["Bihar","Bypass",21200,11500,9],["Bihar","Shivala",3500,2400,5],
+  ["Delhi","Greater Kailash",295000,97000,10],["Delhi","Lajpat Nagar",275000,73000,10],["Delhi","Sarvodya Enclave",175000,86500,9],["Delhi","Dwarka",100800,46875,8],["Delhi","Rohini",55000,44090,7],["Delhi","Vasaant Vihar",0,145000,10],["Delhi","Vasant Kunj",0,52000,8],["Delhi","Gurgaon",140000,36475,9],["Delhi","Saket",101100,95400,8],["Delhi","Karol Bagh",78560,40450,8],["Delhi","Defence Colony",170000,146000,10],["Delhi","Mayur Vihar",111000,44400,8],
+  ["Uttar Pradesh","Gomti Nagar",25000,12000,8],["Uttar Pradesh","Gomti Nagar Extension",15000,11000,6],["Uttar Pradesh","Indira Nagar",17500,8000,6],["Uttar Pradesh","Aliganj",19000,10570,7],["Uttar Pradesh","Indira Nagar",17600,11000,7],["Uttar Pradesh","Faizabad",16500,9000,6],["Uttar Pradesh","Kalyanpur",22470,9000,7],["Uttar Pradesh","Kakadeo",23000,14200,7],["Uttar Pradesh","Civil Lines Prayagraj",39280,33670,10],["Uttar Pradesh","Jaunpur",7000,5000,5],["Uttar Pradesh","Tagore Town",24690,21325,8],["Uttar Pradesh","George Town",44900,19640,9],["Uttar Pradesh","Ayodhya",6700,2700,5],["Uttar Pradesh","Sultanpur Road",14250,10500,7],["Uttar Pradesh","Hazratganj",16000,11000,8],["Uttar Pradesh","Indirapuram",34575,26500,10],["Uttar Pradesh","Krishna Nagar",13500,7500,7],["Uttar Pradesh","Ashiyana",12500,8000,6],["Uttar Pradesh","Rawatpur",21000,10000,8],["Uttar Pradesh","Jankipuram",7000,4000,6],["Uttar Pradesh","Rajendra Nagar",30864,20840,10],["Uttar Pradesh","LDA Colony",13550,7000,7],["Uttar Pradesh","Raibareilly Road",9430,7200,6],["Uttar Pradesh","Omaxe City",9000,6750,6],["Uttar Pradesh","Shashtri Nagar",20202,14000,9],["Uttar Pradesh","Lanka",44500,17500,10],["Uttar Pradesh","Sigra",45000,25000,10],["Uttar Pradesh","Chitaipur",8850,6000,6],
+  ["West Bengal","Biddhananagar (Salt Lake)",20830,16570,8],["West Bengal","New Town",17240,10588,8],["West Bengal","Rajarhat",15600,9790,7],
+  ["Madhya Pradesh","Vijay Nagar",27000,14000,9],["Madhya Pradesh","Nipania",35700,21500,10],["Madhya Pradesh","Rau",23500,6000,8],["Madhya Pradesh","Bicholi Mardana",24600,9000,8],["Madhya Pradesh","Super Corridor",7000,6000,5],["Madhya Pradesh","Kolar Road",22500,7500,7],["Madhya Pradesh","Arera",54500,25000,10],["Madhya Pradesh","Hoshangabad",11000,4500,7],["Madhya Pradesh","Mp Nagar",49980,22000,10],["Madhya Pradesh","Gautamnagar",22500,13500,8],["Madhya Pradesh","Palasia",37800,27500,9],["Madhya Pradesh","Sudama Nagar",18500,12500,8],["Madhya Pradesh","Bypass Road",20000,7500,7],["Madhya Pradesh","AB Road",10000,5500,6],["Madhya Pradesh","Ring Road",22000,13000,8],["Madhya Pradesh","MR 10",20000,11500,7],["Madhya Pradesh","MR 11",17500,10000,7],["Madhya Pradesh","Rajendra Nagar",15000,10000,6],["Madhya Pradesh","Bengali Square",27500,14500,9],["Madhya Pradesh","Shahpura",27000,10000,9],["Madhya Pradesh","Rohit Nagar",16500,9000,8],["Madhya Pradesh","Salaiya",15000,9500,8],["Madhya Pradesh","City Centre",55000,15000,10],["Madhya Pradesh","Morar",16000,7700,7],["Madhya Pradesh","Sachin Tendulkar Road",37500,13500,9],["Madhya Pradesh","Govindpuri",50000,20000,10],["Madhya Pradesh","Patel Nagar",40000,17500,10],["Madhya Pradesh","Freeganj",47500,13000,10],["Madhya Pradesh","Napier Town",22500,13250,8],["Madhya Pradesh","Wright Town",18000,9000,7],
+  ["Rajasthan","Vaishali Nagar",26050,15700,8],["Rajasthan","Rangoli Garden",20220,11500,7],["Rajasthan","Ajmer Road",39350,12500,9],["Rajasthan","Mansarovar",30800,11200,9],["Rajasthan","Jagatpura",28090,9200,8],["Rajasthan","Malviya Nagar",43800,20000,10],["Rajasthan","Tonk Road",44900,20220,10],["Rajasthan","Baki Road",25200,12000,8],["Rajasthan","Raja Park",75000,33700,10],["Rajasthan","Tilak Nagar",29700,20000,8],["Rajasthan","Shyam Nagar",28100,19660,8],["Rajasthan","Pratap Nagar",24700,10100,8],["Rajasthan","Fatehpura",25000,9000,7],["Rajasthan","Hiran Magri",20000,6000,6],["Rajasthan","Talwandi",25000,7000,6],["Rajasthan","Rajeev Gandhi Nagar",11200,9000,5],["Rajasthan","Shashtri Nagar",32000,16853,9],["Rajasthan","Sadarpura",83000,22470,10],["Rajasthan","Pal Road",47752,15730,10],["Rajasthan","Ratanada",25280,12360,8],["Rajasthan","Basni",38200,16850,9],["Rajasthan","Vigyan Nagar",16700,10416,7],["Rajasthan","C Scheme",50700,33700,10],["Rajasthan","Jawahar Nagar",30900,17000,10],["Rajasthan","Kunhari",6700,4000,5],["Rajasthan","Panchsheel Nagar",22471,11235,8],["Rajasthan","Civil Lines",44940,19660,10]
+].map(([State, Locality, Commercial, Residential, Prime_level]) => ({ State, Locality, Commercial, Residential, Prime_level }));
+
+let busy = false;
+let lastLocality = null;
+let lastTopic = "";
+let userProfile = { state: "", intent: "", budget: 0 };
+const states = {
+  "bihar": "Bihar", "delhi": "Delhi", "up": "Uttar Pradesh", "uttar pradesh": "Uttar Pradesh",
+  "west bengal": "West Bengal", "bengal": "West Bengal", "mp": "Madhya Pradesh",
+  "madhya pradesh": "Madhya Pradesh", "rajasthan": "Rajasthan"
+};
+
+async function send() {
+  const el = document.getElementById('inp');
+  const q = el.value.trim();
+  if (!q || busy) return;
+  el.value = '';
+  resize(el);
+  await ask(q);
+}
+
+async function ask(q) {
+  if (busy) return;
+  addUserMsg(q);
+  setBusy(true);
+  await new Promise(resolve => setTimeout(resolve, 350));
+  const reply = answer(q);
+  addAiMsg(reply);
+  setBusy(false);
+}
+
+function answer(q) {
+  const query = q.toLowerCase();
+  const state = findState(query);
+  const localityMatches = findLocalities(query);
+  const intent = getIntent(query);
+  const wantsResidential = intent === "house";
+  const priceKey = wantsResidential ? 'Residential' : 'Commercial';
+  const budget = extractBudget(query);
+  let rows = state ? DATA.filter(r => r.State === state) : DATA.slice();
+
+  const asksForAll = /\b(113|all|full list|complete list|every locality|entire data|show data|list localities|all localities)\b/.test(query);
+  if (isDealQuestion(query) && localityMatches.length >= 1) {
+    lastLocality = localityMatches[0];
+    lastTopic = query;
+    return dealAnalyzer(localityMatches[0], query);
+  }
+  updateProfile(state, intent, budget);
+  if (/\b(my profile|remember|what did i ask|my requirement|my needs)\b/.test(query)) return memorySummary();
+  if (budget && /\b(my budget|budget|afford|can i buy|within|lakh|lac|crore|cr)\b/.test(query) && !/per sqft|\/sqft|sqft rate|rate/i.test(query) && !localityMatches.length) {
+    return budgetAdvisor(query, rows, budget, intent);
+  }
+  if (isVagueBestQuestion(query) && !state && !budget && !localityMatches.length && !lastLocality) {
+    return smartClarifier();
+  }
+  if (/\b(compare|comparison|versus| vs |better|which one|choose between)\b/.test(query) && localityMatches.length >= 2) {
+    localityMatches.slice(0, 4).forEach(r => lastLocality = r);
+    return compareLocalities(localityMatches.slice(0, 4), query);
+  }
+  if (/\b(summary|overview|how many|count|states)\b/.test(query)) return stateSummary();
+  if (localityMatches.length === 1 && !asksForAll) {
+    lastLocality = localityMatches[0];
+    lastTopic = query;
+    return localityAdvice(localityMatches[0], query);
+  }
+  if (localityMatches.length > 1 && !state) {
+    return "I found this locality name in more than one state, so choose the exact one:\n" +
+      localityMatches.map(r => `${r.Locality}, ${r.State} — Commercial: ${r.Commercial ? money(r.Commercial) : "Data not available"} | Residential: ${money(r.Residential)} | Prime: ${r.Prime_level}/10`).join("\n");
+  }
+  if (asksForAll) {
+    const sorted = rows.sort((a,b) => a.State.localeCompare(b.State) || a.Locality.localeCompare(b.Locality));
+    return listRows(sorted, `${state ? state : "All 113"} localities in my dataset:`);
+  }
+  if (state && /localit|area|areas|locations|data|rate|price|prices/.test(query) && !budget && !/best|top|expensive|affordable|cheap|budget|under|below|invest|compare/.test(query)) {
+    return listRows(rows.sort((a,b) => b.Prime_level - a.Prime_level || b[priceKey] - a[priceKey]), `${state} localities in my dataset:`);
+  }
+  if (/compare/.test(query)) return compareStates(query);
+  if (/prime.*10|level 10|prime level/.test(query)) return listRows(DATA.filter(r => r.Prime_level === 10).sort((a,b) => b[priceKey] - a[priceKey]).slice(0, 8), "Prime Level 10 localities:");
+  if (/expensive|costliest|premium/.test(query)) return listRows(rows.filter(r => r[priceKey] > 0).sort((a,b) => b[priceKey] - a[priceKey]).slice(0, 5), `Top premium ${state || "overall"} locations by ${priceKey.toLowerCase()} rate:`);
+  if (/affordable|cheap|budget|under|below/.test(query)) {
+    if (budget) rows = rows.filter(r => r[priceKey] > 0 && r[priceKey] <= budget);
+    rows = rows.sort((a,b) => b.Prime_level - a.Prime_level || a[priceKey] - b[priceKey]).slice(0, 6);
+    return rows.length ? listRows(rows, `Best ${state || "available"} ${priceKey.toLowerCase()} picks${budget ? " under " + money(budget) : ""}:`) : `I do not have matching ${priceKey.toLowerCase()} localities${state ? " in " + state : ""} for that budget. Try a higher range.`;
+  }
+  if (/invest|investment|best/.test(query)) {
+    rows = rows.filter(r => r.Commercial > 0 && r.Residential > 0).sort((a,b) => investmentScore(b) - investmentScore(a)).slice(0, 5);
+    return listRows(rows, `Best investment picks${state ? " in " + state : ""}:`) + "\n\nMy pick: " + rows[0].Locality + " balances prime score, residential value, and commercial demand best in this dataset.\nAdvisor Confidence: " + confidenceFor(rows[0], "investment") + "/10";
+  }
+
+  const closest = closestLocality(query);
+  if (closest) {
+    lastLocality = closest;
+    lastTopic = query;
+    return localityAdvice(closest, query);
+  }
+  if (lastLocality && isFollowUp(query)) {
+    lastTopic = query;
+    return followUpAdvice(lastLocality, query);
+  }
+  return "I could not confidently match that locality name.\nTry the full name like Bailey Road, Kankarbagh, Greater Kailash, Gomti Nagar, New Town, Nipania, or C Scheme.\nI have all 113 localities from Bihar, Delhi, Uttar Pradesh, West Bengal, Madhya Pradesh, and Rajasthan.";
+}
+
+function findLocalities(query) {
+  const compactQuery = cleanText(query);
+  const exact = DATA.filter(r => compactQuery.includes(cleanText(r.Locality)));
+  if (exact.length) return exact;
+
+  const queryWords = meaningfulWords(compactQuery);
+  return DATA.filter(r => {
+    const localityWords = cleanText(r.Locality).split(" ").filter(Boolean);
+    return localityWords.length > 0 && localityWords.every(word =>
+      queryWords.some(qw => wordMatches(word, qw))
+    );
+  });
+}
+
+function cleanText(text) {
+  return String(text).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+function closestLocality(query) {
+  const queryWords = meaningfulWords(cleanText(query));
+  let best = null;
+  let bestScore = 0;
+  for (const row of DATA) {
+    const words = cleanText(row.Locality).split(" ").filter(Boolean);
+    const score = words.reduce((sum, word) => {
+      const match = queryWords.some(qw => wordMatches(word, qw));
+      return sum + (match ? 1 : 0);
+    }, 0) / words.length;
+    if (score > bestScore) {
+      best = row;
+      bestScore = score;
+    }
+  }
+  return bestScore >= 0.75 ? best : null;
+}
+
+function meaningfulWords(text) {
+  const stop = new Set(["the","and","for","from","with","within","under","below","over","near","in","on","at","is","are","was","were","you","think","good","best","really","option","house","home","investment","invest","commercial","residential","budget","lakh","lac","crore","sqft","square","feet","foot","buy","place","suggest","recommend"]);
+  return text.split(" ").filter(w => w.length > 2 && !/^\d+$/.test(w) && !stop.has(w) && !states[w]);
+}
+
+function wordMatches(localityWord, queryWord) {
+  if (localityWord.length <= 3) return localityWord === queryWord;
+  if (localityWord.includes(queryWord) || queryWord.includes(localityWord)) return true;
+  return editDistance(localityWord, queryWord) <= (localityWord.length <= 4 ? 1 : 2);
+}
+
+function editDistance(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 99;
+  const dp = Array.from({ length: a.length + 1 }, () => Array(b.length + 1).fill(0));
+  for (let i = 0; i <= a.length; i++) dp[i][0] = i;
+  for (let j = 0; j <= b.length; j++) dp[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+    }
+  }
+  return dp[a.length][b.length];
+}
+
+function localityAdvice(row, query) {
+  const stateRows = DATA.filter(r => r.State === row.State);
+  const commercialRows = stateRows.filter(r => r.Commercial > 0);
+  const avgC = avg(commercialRows.map(r => r.Commercial));
+  const avgR = avg(stateRows.map(r => r.Residential));
+  const stateRankC = row.Commercial ? rankInState(row, "Commercial") : 0;
+  const stateRankR = rankInState(row, "Residential");
+  const intent = getIntent(query);
+  const priceLine = `${row.Locality}, ${row.State} — Commercial: ${row.Commercial ? money(row.Commercial) : "Data not available"} | Residential: ${money(row.Residential)} | Prime: ${row.Prime_level}/10`;
+  const primeLine = row.Prime_level >= 9
+    ? `It is a strong locality on the prime scale, so you are paying for location quality, visibility, and demand.`
+    : row.Prime_level >= 7
+      ? `It is a solid mid-to-good locality, useful if you want value without paying the absolute top premium.`
+      : `It is more budget/value oriented, so I would be more selective about the exact plot, road width, and nearby development.`;
+
+  let verdict;
+  if (intent === "house") {
+    verdict = row.Residential <= avgR && row.Prime_level >= 7
+      ? `For a house, yes, I would seriously consider it because the residential rate is below the ${row.State} average of ${money(avgR)} while the prime score is still ${row.Prime_level}/10.`
+      : row.Prime_level >= 9
+        ? `For a house, it is good if you want a premium address and long-term comfort, but do not expect it to be the cheapest entry point.`
+        : `For a house, it can work if your budget is tight, but I would compare it with stronger nearby localities before finalizing.`;
+  } else if (intent === "commercial") {
+    verdict = row.Commercial === 0
+      ? `For commercial, I cannot strongly recommend it because commercial rate data is not available in this sheet.`
+      : row.Prime_level >= 8
+        ? `For commercial, it looks promising because the prime score is ${row.Prime_level}/10 and the commercial rate shows active market demand.`
+        : `For commercial, I would be cautious unless the exact shop/plot has great frontage or footfall.`;
+  } else {
+    verdict = row.Prime_level >= 8 && row.Residential <= avgR * 1.25
+      ? `For investment, yes, I like it. The main reason is that it combines a strong prime score with a residential rate that is not wildly above the state average of ${money(avgR)}.`
+      : row.Prime_level >= 9
+        ? `For investment, it is safe but premium. You are buying stability and demand more than a cheap bargain.`
+        : `For investment, I would call it a selective buy: good only if you enter at the right price and the exact location has growth triggers.`;
+  }
+
+  const comparison = row.Commercial
+    ? `Within ${row.State}, it ranks around #${stateRankC} by commercial rate and #${stateRankR} by residential rate, so it is not just a random pick.`
+    : `Within ${row.State}, it ranks around #${stateRankR} by residential rate. Commercial data is missing here, so judge shops/offices carefully.`;
+  const close = getClosingAdvice(row, intent);
+  const alternatives = alternativesFor(row, intent);
+  const altLine = alternatives.length
+    ? `Also compare: ${alternatives.map(r => `${r.Locality} (${money(intent === "commercial" ? r.Commercial || r.Residential : r.Residential)}, Prime ${r.Prime_level}/10)`).join(", ")}.`
+    : "";
+
+  return `${priceLine}\n\n${verdict}\n${primeLine}\n${comparison}\n${altLine}\n\n${close}\nAdvisor Confidence: ${confidenceFor(row, intent)}/10`;
+}
+
+function isFollowUp(query) {
+  return /\b(suggest|suggestion|advice|recommend|opinion|buy|final|should|worth|risk|safe|good|bad|why|what about|tell me|explain|convince|house|home|commercial|investment|invest|rent|resale|future|scope|growth)\b/.test(query)
+    || query.split(/\s+/).filter(Boolean).length <= 5;
+}
+
+function followUpAdvice(row, query) {
+  const intent = getIntent(query) === "investment" && /house|home|live|family/.test(lastTopic) ? "house" : getIntent(query);
+  const stateRows = DATA.filter(r => r.State === row.State);
+  const avgR = avg(stateRows.map(r => r.Residential));
+  const avgC = avg(stateRows.filter(r => r.Commercial > 0).map(r => r.Commercial));
+
+  if (/risk|safe|problem|bad|negative/.test(query)) {
+    return `${row.Locality} risk check:\nThe main risk is price entry. It is Prime ${row.Prime_level}/10, so sellers may quote emotionally high rates.\nResidential is ${money(row.Residential)} versus ${row.State} average ${money(avgR)}. Commercial is ${row.Commercial ? money(row.Commercial) : "not available"}${row.Commercial ? " versus state average " + money(avgC) : ""}.\n\nMy suggestion: do not buy blindly. Buy only if title is clean, road access is strong, and the final negotiated price is close to market.`;
+  }
+
+  if (/convince|why/.test(query)) {
+    return `Why ${row.Locality} makes sense:\nIt has Prime ${row.Prime_level}/10, which means the locality quality is already proven.\nThe demand side is stronger than a random developing area because buyers understand the location name.\nFor resale, known localities usually move faster than unknown cheap pockets.\n\nSo yes, I can justify it, but only if the exact property is not overpriced.`;
+  }
+
+  if (/final|suggest|suggestion|advice|recommend|opinion|should|worth|buy|go for/.test(query)) {
+    if (intent === "house") {
+      return `My clear suggestion for ${row.Locality}: yes, shortlist it for a house.\nReason: Prime ${row.Prime_level}/10 gives you better daily convenience and resale confidence.\nAt ${money(row.Residential)} residential, compare it with the ${row.State} average of ${money(avgR)} before negotiating.\n\nFinal call: good for end-use if the lane, road width, parking, drainage, and documents are clean.`;
+    }
+    if (intent === "commercial") {
+      return `My clear suggestion for ${row.Locality}: ${row.Commercial ? "consider it for commercial, but judge the exact frontage." : "do not decide commercial yet because this sheet has no commercial rate for it."}\nPrime score is ${row.Prime_level}/10, so locality demand is there.\n\nFinal call: for shop/office, only go ahead if footfall, visibility, parking, and tenant demand are strong.`;
+    }
+    return `My clear suggestion for ${row.Locality}: ${row.Prime_level >= 8 ? "yes, it is worth considering." : "only consider it if you are getting a noticeably good price."}\nIt is Prime ${row.Prime_level}/10, with residential at ${money(row.Residential)} and commercial at ${row.Commercial ? money(row.Commercial) : "data not available"}.\n\nFinal call: if your budget allows it and documents are clean, this is a sensible buy. Negotiate hard, but do not ignore it.`;
+  }
+
+  if (/future|growth|scope|resale/.test(query)) {
+    return `${row.Locality} future/resale view:\nPrime ${row.Prime_level}/10 gives it a stronger base for resale than weaker localities.\nHigher-prime areas usually do not give the cheapest entry, but they hold demand better in slow markets.\n\nMy view: good long-term hold if bought at a fair rate, especially for users who care about resale safety.`;
+  }
+
+  return localityAdvice(row, query);
+}
+
+function getIntent(query) {
+  if (/rental|rent income|tenant|yield/.test(query)) return "rental";
+  if (/premium|luxury|posh|high end/.test(query)) return "premium";
+  if (/low budget|cheap|affordable|minimum/.test(query)) return "budget";
+  if (/house|home|live|living|family|residential|flat|apartment/.test(query)) return "house";
+  if (/shop|office|commercial|business|rent/.test(query)) return "commercial";
+  return "investment";
+}
+
+function updateProfile(state, intent, budget) {
+  if (state) userProfile.state = state;
+  if (intent && intent !== "investment") userProfile.intent = intent;
+  if (budget) userProfile.budget = budget;
+}
+
+function isDealQuestion(query) {
+  return /\b(getting|offer|deal|quoted|quote|asking|seller|rate|price|overpriced|undervalued|fair|worth)\b/.test(query)
+    && extractOfferedRate(query) > 0;
+}
+
+function extractOfferedRate(query) {
+  const matches = [...query.matchAll(/(?:₹|rs\.?|inr)?\s*([\d,]+)\s*(lakh|lac|cr|crore|k)?/gi)];
+  if (!matches.length) return 0;
+  let best = 0;
+  for (const m of matches) {
+    let n = Number(m[1].replace(/,/g, ""));
+    const unit = (m[2] || "").toLowerCase();
+    if (unit === "k") n *= 1000;
+    if (unit === "lakh" || unit === "lac") n *= 100000;
+    if (unit === "cr" || unit === "crore") n *= 10000000;
+    if (n > best) best = n;
+  }
+  return best;
+}
+
+function dealAnalyzer(row, query) {
+  const offered = extractOfferedRate(query);
+  const intent = getIntent(query);
+  const market = intent === "commercial" ? row.Commercial : row.Residential;
+  if (!market) return `${row.Locality} deal check:\nI do not have ${intent} market rate for this locality, so I cannot judge the offer confidently.\nUse title, frontage, nearby transactions, and rent potential before deciding.`;
+  const diff = ((offered - market) / market) * 100;
+  const verdict = diff <= -8 ? "looks undervalued" : diff <= 8 ? "looks fair" : "looks overpriced";
+  const action = diff <= -8
+    ? "Move fast, but verify documents before token money."
+    : diff <= 8
+      ? "Negotiate a little, but do not lose it only for a tiny discount."
+      : "Push back hard or compare alternatives before paying.";
+  lastLocality = row;
+  return `${row.Locality} deal analyzer:\nOffer: ${money(offered)} | Market ${intent === "commercial" ? "commercial" : "residential"}: ${money(market)} | Gap: ${Math.round(diff)}%\nVerdict: this ${verdict} based on my dataset.\n\n${action}\nAdvisor Confidence: ${confidenceFor(row, intent)}/10`;
+}
+
+function budgetAdvisor(query, rows, budget, intent) {
+  const area = extractArea(query);
+  const key = intent === "commercial" ? "Commercial" : "Residential";
+  let candidates = rows.filter(r => r[key] > 0);
+  if (area) candidates = candidates.filter(r => r[key] * area <= budget);
+  candidates = candidates
+    .map(r => ({ ...r, estCost: area ? r[key] * area : 0, score: compareScore(r, intent) }))
+    .sort((a,b) => b.score - a.score)
+    .slice(0, 6);
+
+  if (!area) {
+    return `I can work with a ${money(budget)} budget.\nTo calculate exact affordability, tell me approximate size too, like 900 sqft, 1200 sqft, or 1500 sqft.\n\nMeanwhile, for ${intent === "commercial" ? "commercial" : "residential/investment"}, I would shortlist:\n` +
+      listRows(candidates.slice(0, 4), "").replace(/^\n?/, "") +
+      `\n\nSmart next step: send "budget ${money(budget)} 1000 sqft in ${userProfile.state || "your state"}" and I will filter properly.`;
+  }
+
+  if (!candidates.length) return `${money(budget)} for ${area} sqft is tight in this filter.\nTry a smaller size, a different state, or ask me for affordable value picks.`;
+
+  return `Budget advisor for ${money(budget)} and ${area} sqft:\n` +
+    candidates.map(r => `${r.Locality} — Est: ${money(r.estCost)} | Rate: ${money(r[key])}/sqft | Prime: ${r.Prime_level}/10 | Confidence: ${confidenceFor(r, intent)}/10`).join("\n") +
+    `\n\nMy pick: ${candidates[0].Locality}, because it gives the best mix of prime score, rate, and budget fit.`;
+}
+
+function extractArea(query) {
+  const m = query.match(/([\d,]+)\s*(sqft|sq ft|square feet|square foot)/i);
+  return m ? Number(m[1].replace(/,/g, "")) : 0;
+}
+
+function isVagueBestQuestion(query) {
+  return /\b(best|suggest|recommend|where should i buy|what should i buy|help me choose)\b/.test(query);
+}
+
+function smartClarifier() {
+  const memory = userProfile.state || userProfile.intent || userProfile.budget
+    ? `I remember your interest: ${userProfile.state || "any state"}${userProfile.intent ? " + " + userProfile.intent : ""}${userProfile.budget ? " + budget " + money(userProfile.budget) : ""}.\n`
+    : "";
+  return `${memory}Tell me 2 things and I will give a proper shortlist:\n1. Purpose: house, investment, commercial, rental, or premium\n2. State/budget: example "Bihar under ₹50 lakh for 1000 sqft"\n\nYou can also ask directly: "compare Bailey Road vs Kankarbagh for house" or "is ₹12,000 in Bailey Road a good deal?"`;
+}
+
+function memorySummary() {
+  return `Here is what I remember from this chat:\nState: ${userProfile.state || "not fixed yet"}\nPurpose: ${userProfile.intent || "not fixed yet"}\nBudget: ${userProfile.budget ? money(userProfile.budget) : "not fixed yet"}\nLast locality discussed: ${lastLocality ? lastLocality.Locality + ", " + lastLocality.State : "none yet"}\n\nNext best question to ask me: "suggest options for my budget" or "compare 2-3 localities for my purpose".`;
+}
+
+function alternativesFor(row, intent) {
+  return DATA
+    .filter(r => r.State === row.State && r.Locality !== row.Locality && r.Residential > 0)
+    .sort((a,b) => {
+      const scoreGap = Math.abs(compareScore(a, intent) - compareScore(row, intent)) - Math.abs(compareScore(b, intent) - compareScore(row, intent));
+      return scoreGap || b.Prime_level - a.Prime_level;
+    })
+    .slice(0, 3);
+}
+
+function confidenceFor(row, intent) {
+  let score = 5.5 + row.Prime_level * 0.35;
+  if (intent === "house" && row.Residential > 0) score += 0.7;
+  if (intent === "commercial" && row.Commercial > 0) score += 0.7;
+  if (intent === "investment" && row.Commercial > 0 && row.Residential > 0) score += 0.6;
+  if (row.Prime_level <= 6) score -= 0.8;
+  return Math.max(5.5, Math.min(9.7, score)).toFixed(1);
+}
+
+function rankInState(row, key) {
+  return DATA
+    .filter(r => r.State === row.State && r[key] > 0)
+    .sort((a,b) => b[key] - a[key])
+    .findIndex(r => r.Locality === row.Locality && r[key] === row[key]) + 1;
+}
+
+function getClosingAdvice(row, intent) {
+  if (intent === "house") {
+    if (row.Prime_level >= 9) return `My honest advice: choose it if you want comfort, resale strength, and a known locality. Negotiate hard, but do not reject it only because it is priced higher.`;
+    if (row.Residential <= 10000) return `My honest advice: it is attractive for budget housing, but inspect approach road, drainage, nearby schools, and resale demand before booking.`;
+    return `My honest advice: shortlist it, then compare 2-3 nearby options before paying token money.`;
+  }
+  if (intent === "commercial") {
+    if (row.Prime_level >= 9) return `My honest advice: it can be a good commercial bet if frontage, parking, and footfall are strong. The locality quality supports the price.`;
+    return `My honest advice: for commercial use, the exact micro-location matters more than the locality name here.`;
+  }
+  if (row.Prime_level >= 10) return `My honest advice: if your budget allows it, this is the kind of locality people usually regret missing more than buying, but only enter after checking legal title and final road-facing value.`;
+  if (row.Prime_level >= 8) return `My honest advice: this is a practical investment zone, especially if you can buy slightly below the listed market rate.`;
+  return `My honest advice: treat it as a value play, not a guaranteed premium investment. Buy only with a clear exit plan.`;
+}
+
+function stateSummary() {
+  const grouped = [...new Set(DATA.map(r => r.State))].map(state => {
+    const rows = DATA.filter(r => r.State === state);
+    const commercialRows = rows.filter(r => r.Commercial > 0);
+    const avgC = avg(commercialRows.map(r => r.Commercial));
+    const avgR = avg(rows.map(r => r.Residential));
+    const prime10 = rows.filter(r => r.Prime_level === 10).length;
+    return `${state} — Localities: ${rows.length} | Avg Commercial: ${money(avgC)} | Avg Residential: ${money(avgR)} | Prime 10: ${prime10}`;
+  });
+  return "Full dataset summary, all 113 localities:\n" + grouped.join("\n");
+}
+
+function compareStates(query) {
+  const found = Object.keys(states).filter(k => query.includes(k)).map(k => states[k]);
+  const unique = [...new Set(found)].slice(0, 2);
+  if (unique.length < 2) return "Tell me two states to compare, like Delhi vs Uttar Pradesh or Bihar vs Rajasthan.";
+  const lines = unique.map(s => {
+    const rows = DATA.filter(r => r.State === s);
+    const commercialRows = rows.filter(r => r.Commercial > 0);
+    const avgC = avg(commercialRows.map(r => r.Commercial));
+    const avgR = avg(rows.map(r => r.Residential));
+    const prime10 = rows.filter(r => r.Prime_level === 10).length;
+    return `${s} — Avg Commercial: ${money(avgC)} | Avg Residential: ${money(avgR)} | Prime 10 areas: ${prime10}`;
+  });
+  return "State comparison:\n" + lines.join("\n") + "\n\nHigher average means premium market; more Prime 10 areas means stronger top-end locality depth.";
+}
+
+function compareLocalities(rows, query) {
+  const intent = getIntent(query);
+  const best = bestLocality(rows, intent);
+  const tableRows = rows.map(r => `
+    <tr>
+      <td>${esc(r.Locality)}<br><span class="amt">${esc(r.State)}</span></td>
+      <td>${r.Commercial ? money(r.Commercial) : "Data not available"}</td>
+      <td>${money(r.Residential)}</td>
+      <td>${r.Prime_level}/10</td>
+      <td>${esc(proFor(r, intent))}</td>
+      <td>${esc(conFor(r, intent))}</td>
+      <td>${esc(futureFor(r))}</td>
+      <td>${confidenceFor(r, intent)}/10</td>
+    </tr>
+  `).join("");
+
+  return `
+Comparison of ${rows.map(r => r.Locality).join(" vs ")}
+<table class="compare-table">
+  <thead>
+    <tr>
+      <th>Locality</th>
+      <th>Commercial</th>
+      <th>Residential</th>
+      <th>Prime</th>
+      <th>Pros</th>
+      <th>Cons</th>
+      <th>Future</th>
+      <th>Confidence</th>
+    </tr>
+  </thead>
+  <tbody>${tableRows}</tbody>
+</table>
+Final verdict:
+Best overall: ${best.Locality}
+Best for living: ${bestLocality(rows, "house").Locality}
+Best for investment: ${bestLocality(rows, "investment").Locality}
+Best value: ${bestLocality(rows, "budget").Locality}
+
+My suggestion: ${best.Locality} looks strongest for ${intent === "house" ? "house/end-use" : intent} because ${whyBest(best, intent)}.
+`.trim();
+}
+
+function bestLocality(rows, intent) {
+  return rows.slice().sort((a,b) => compareScore(b, intent) - compareScore(a, intent))[0];
+}
+
+function compareScore(r, intent) {
+  if (intent === "house") return r.Prime_level * 100000 - r.Residential * 1.4;
+  if (intent === "commercial") return r.Prime_level * 100000 + (r.Commercial || 0) * 0.45;
+  if (intent === "rental") return r.Prime_level * 100000 + (r.Commercial || r.Residential) * 0.25 - r.Residential;
+  if (intent === "premium") return r.Prime_level * 120000 + r.Residential * 0.35 + (r.Commercial || 0) * 0.2;
+  if (intent === "budget") return r.Prime_level * 90000 - r.Residential * 2.2;
+  return investmentScore(r);
+}
+
+function proFor(r, intent) {
+  if (intent === "house") {
+    if (r.Prime_level >= 9) return "Strong address value, convenience, better resale confidence";
+    if (r.Residential <= 10000) return "Affordable residential entry with decent upside";
+    return "Balanced option if exact micro-location is good";
+  }
+  if (intent === "commercial") {
+    if (!r.Commercial) return "Prime locality, but commercial data is missing";
+    if (r.Prime_level >= 9) return "High visibility potential and stronger demand zone";
+    return "Can work if frontage and footfall are strong";
+  }
+  if (r.Prime_level >= 9) return "Premium demand, stronger resale, lower location risk";
+  if (r.Residential <= 10000) return "Lower entry price and better affordability";
+  return "Reasonable market depth with selective upside";
+}
+
+function conFor(r, intent) {
+  if (r.Prime_level >= 10 && r.Residential > 20000) return "Expensive entry; negotiation matters";
+  if (intent === "commercial" && !r.Commercial) return "No commercial rate available in this data";
+  if (r.Prime_level <= 6) return "Weaker prime score; check development and resale demand";
+  if (r.Commercial > 50000 || r.Residential > 25000) return "Premium pricing can reduce short-term upside";
+  return "Needs property-level checks: title, road width, drainage, parking";
+}
+
+function futureFor(r) {
+  if (r.Prime_level >= 10) return "Strong hold; safer long-term resale";
+  if (r.Prime_level >= 8) return "Good growth if bought at fair price";
+  if (r.Residential <= 7000) return "Value play; upside depends on development";
+  return "Moderate, depends heavily on exact location";
+}
+
+function whyBest(r, intent) {
+  if (intent === "house") return `it has Prime ${r.Prime_level}/10 with residential at ${money(r.Residential)}, giving a better comfort-resale balance`;
+  if (intent === "commercial") return r.Commercial ? `it has Prime ${r.Prime_level}/10 and commercial demand at ${money(r.Commercial)}` : `it has strong locality quality, but verify commercial data before deciding`;
+  if (intent === "rental") return `it has Prime ${r.Prime_level}/10 and stronger tenant-demand potential for the price`;
+  if (intent === "premium") return `it has the stronger premium signal with Prime ${r.Prime_level}/10 and higher-end market depth`;
+  if (intent === "budget") return `it protects affordability better while keeping Prime ${r.Prime_level}/10`;
+  return `it balances Prime ${r.Prime_level}/10, residential ${money(r.Residential)}, and commercial ${r.Commercial ? money(r.Commercial) : "data not available"} better than the others`;
+}
+
+function findState(query) {
+  const keys = Object.keys(states).sort((a,b) => b.length - a.length);
+  const hit = keys.find(k => new RegExp(`\\b${k.replace(/\s+/g, "\\s+")}\\b`, "i").test(query));
+  return hit ? states[hit] : "";
+}
+
+function extractBudget(query) {
+  const matches = [...query.matchAll(/(?:₹|rs\.?|inr)?\s*([\d,]+)\s*(lakh|lac|cr|crore|k)?/gi)];
+  let best = 0;
+  for (const m of matches) {
+    const after = query.slice(m.index + m[0].length, m.index + m[0].length + 12);
+    let n = Number(m[1].replace(/,/g, ''));
+    const unit = (m[2] || "").toLowerCase();
+    if (!unit && /sqft|sq ft|square/i.test(after)) continue;
+    if (unit === "k") n *= 1000;
+    if (unit === "lakh" || unit === "lac") n *= 100000;
+    if (unit === "cr" || unit === "crore") n *= 10000000;
+    if (n > best) best = n;
+  }
+  return best > 1000 ? best : 0;
+}
+
+function investmentScore(r) {
+  return r.Prime_level * 100000 - r.Residential * 1.8 + r.Commercial * 0.4;
+}
+
+function listRows(rows, title) {
+  return title + "\n" + rows.map(r => `${r.Locality} — Commercial: ${r.Commercial ? money(r.Commercial) : "Data not available"} | Residential: ${money(r.Residential)} | Prime: ${r.Prime_level}/10`).join("\n");
+}
+
+function avg(nums) {
+  return Math.round(nums.reduce((a,b) => a + b, 0) / nums.length);
+}
+
+function money(n) {
+  return "₹" + Number(n).toLocaleString("en-IN");
+}
+
+function addUserMsg(text) {
+  const chat = document.getElementById('chat');
+  const d = document.createElement('div');
+  d.className = 'msg user';
+  d.innerHTML = `<div class="bubble">${esc(text)}</div><div class="av user">YOU</div>`;
+  chat.appendChild(d);
+  scrollBottom();
+}
+
+function addAiMsg(text) {
+  removeTyping();
+  const chat = document.getElementById('chat');
+  const d = document.createElement('div');
+  d.className = 'msg ai';
+  d.innerHTML = `<div class="av ai">🏘️</div><div class="bubble">${fmt(text)}</div>`;
+  chat.appendChild(d);
+  scrollBottom();
+}
+
+function fmt(t) {
+  if (String(t).includes('<table class="compare-table">')) {
+    return String(t)
+      .replace(/₹([\d,]+)/g, '<span class="amt">₹$1</span>')
+      .replace(/\n/g, '<br>')
+      .replace(/<br><table/g, '<table')
+      .replace(/<\/table><br>/g, '</table>');
+  }
+  return esc(t)
+    .replace(/₹([\d,]+)/g, '<span class="amt">₹$1</span>')
+    .replace(/\n/g, '<br>');
+}
+
+function showTyping() {
+  const chat = document.getElementById('chat');
+  const d = document.createElement('div');
+  d.id = 'typing';
+  d.className = 'typing-wrap';
+  d.innerHTML = `<div class="av ai">🏘️</div><div class="typing"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>`;
+  chat.appendChild(d);
+  scrollBottom();
+}
+
+function removeTyping() { document.getElementById('typing')?.remove(); }
+
+function setBusy(v) {
+  busy = v;
+  document.getElementById('sendBtn').disabled = v;
+  if (v) showTyping();
+}
+
+function scrollBottom() {
+  const c = document.getElementById('chat');
+  setTimeout(() => c.scrollTop = c.scrollHeight, 50);
+}
+
+function onKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+}
+
+function resize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 110) + 'px';
+}
+
+function esc(t) {
+  return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+</script>
+</body>
+</html>
